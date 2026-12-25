@@ -1,0 +1,105 @@
+{
+  "source": "synthetic only",
+  "train_rows": 80000,
+  "test_rows": 20000,
+  "train_runs": 800,
+  "test_runs": 200,
+  "train_accuracy": 1.0,
+  "test_accuracy": 1.0,
+  "classes": [
+    "Normal",
+    "Imbalance",
+    "Bearing Fault",
+    "Overload"
+  ],
+  "confusion_matrix": [
+    [
+      5000,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      5000,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      5000,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      5000
+    ]
+  ],
+  "classification_report": {
+    "Normal": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 5000.0
+    },
+    "Imbalance": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 5000.0
+    },
+    "Bearing Fault": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 5000.0
+    },
+    "Overload": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 5000.0
+    },
+    "accuracy": 1.0,
+    "macro avg": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 20000.0
+    },
+    "weighted avg": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 20000.0
+    }
+  },
+  "feature_importance": {
+    "temperature_c": 0.0551292010226893,
+    "vibration_rms": 0.09927665671699344,
+    "current_rms_a": 0.15296953713355374,
+    "rpm": 0.022481408545663877,
+    "peak": 0.1512287487045953,
+    "std": 0.09555712429086204,
+    "crest": 0.168418133595239,
+    "kurtosis": 0.25492231244568436,
+    "dominant_hz": 1.6877544718964828e-05
+  },
+  "sklearn_version": "1.9.1",
+  "numpy_version": "2.5.5",
+  "python_version": "3.14.6",
+  "features": [
+    "temperature_c",
+    "vibration_rms",
+    "current_rms_a",
+    "rpm",
+    "peak",
+    "std",
+    "crest",
+    "kurtosis",
+    "dominant_hz"
+  ]
+}

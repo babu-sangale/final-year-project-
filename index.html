@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self' 'sha256-3n1ASHUKRvZ05lq7Rb9knBmOcLhVo3SepAyh/ROlhwA='; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'">
+    <title>Motor Guard Digital Twin</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="history-store.js" defer></script>
+    <script src="connectivity.js" defer></script>
+    <script src="renderer.js" defer></script>
+    <script src="signal-analysis.js" defer></script>
+    <script src="diagnosis.js" defer></script>
+    <script src="history-ui.js" defer></script>
+    <script src="reports.js" defer></script>
+    <script src="ml-dashboard.js" defer></script>
+    <script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+    <script type="module" src="motor3d.js"></script>
+</head>
+
+<body>
+    <aside>
+        <div class="brand"><img src="asset/logo.png" alt="Motor Guard logo" width="48" height="48">
+            <div><strong>Motor Guard</strong><small>TEAM VERTEX · V2.9 · DIGITAL TWIN</small></div>
+        </div>
+        <p class="eyebrow">WORKSPACE</p>
+        <nav aria-label="Main navigation"><button data-page="dashboard" class="selected">▦ Dashboard</button><button
+                data-page="monitor">∿ Monitoring</button><button data-page="analysis">⌁ Signal analysis</button><button
+                data-page="diagnosis">◇ Fault diagnosis</button><button data-page="history">◷ History</button><button
+                data-page="reports">▤ Reports</button><button data-page="connectivity">⌁ ESP32
+                connectivity</button><button data-page="ml">◇ ML laboratory</button><button data-page="settings">⚙
+                Settings</button></nav>
+        <div class="sidefoot"><span class="dot offline"></span> ESP32 disconnected<br><small>Local simulation · no
+                hardware data</small></div>
+    </aside>
+    <main>
+        <header>
+            <div>
+                <p class="eyebrow">INDUSTRIAL CONDITION MONITORING</p>
+                <h1 id="pageTitle">Motor overview</h1>
+            </div>
+            <div class="headerRight"><span class="tag">SIMULATION ONLY</span><button id="theme"
+                    aria-label="Toggle color theme">☀ Theme</button></div>
+        </header>
+        <section class="toolbar panel" aria-label="Simulation controls">
+            <div><label for="scenario">Test scenario</label><select id="scenario">
+                    <option>Normal</option>
+                    <option>Imbalance</option>
+                    <option>Bearing Fault</option>
+                    <option>Overload</option>
+                </select></div>
+            <div><label>Session timer</label><strong id="timer">00:00:00</strong></div>
+            <div class="actions"><button id="start" class="primary">▶ Start</button><button id="pause" disabled>Ⅱ
+                    Pause</button><button id="reset">↺ Reset</button></div>
+        </section>
+        <div id="dashboard" class="page">
+            <div class="overview">
+                <section class="panel motor">
+                    <div class="sectionHead">
+                        <div>
+                            <p class="eyebrow">MOTOR UNIT · IM-001</p>
+                            <h2>Interactive 3D motor</h2>
+                        </div><span id="runStatus" class="pill">Idle</span>
+                    </div>
+                    <div id="motorViewport" aria-label="Interactive 3D induction motor">
+                        <div id="motorCanvas"></div>
+                        <div class="viewportBadge">3D MODEL · SIMULATION</div>
+                        <div id="modelError" hidden></div>
+                    </div>
+                    <div class="motorTools"><button id="resetCamera">Reset view</button><button id="cutaway"
+                            aria-pressed="false">Cutaway</button><button id="explode" aria-pressed="false">Exploded
+                            view</button><button id="fullMotor">Full screen</button></div>
+                    <div class="hotspots" aria-label="Select sensor"><button data-sensor="0">Temperature</button><button
+                            data-sensor="1">Vibration</button><button data-sensor="2">Current</button><button
+                            data-sensor="3">RPM</button></div>
+                    <p class="muted">Drag to orbit · scroll to zoom · click a coloured hotspot. Shaft animation is
+                        slowed for visibility.</p>
+                    <p class="muted" id="hotspot">Select a sensor hotspot for its reading. Positions are illustrative.
+                    </p>
+                </section>
+                <section class="panel health">
+                    <p class="eyebrow">CONDITION STATUS</p>
+                    <div id="conditionIcon" class="conditionIcon">—</div>
+                    <h2 id="condition">Awaiting simulation</h2>
+                    <p id="conditionDetail" class="muted">Start monitoring to generate sample data.</p>
+                    <div class="divider"></div><small>Data source</small><strong>Synthetic test
+                        signals</strong><small>ML model</small><strong id="mlOverview">See ML laboratory</strong>
+                </section>
+            </div>
+            <div id="cards" class="cards"></div>
+            <section class="panel">
+                <div class="sectionHead">
+                    <h2>Sensor trend</h2><select id="trendSensor" aria-label="Trend sensor">
+                        <option value="0">Temperature</option>
+                        <option value="1" selected>Vibration RMS</option>
+                        <option value="2">Current RMS</option>
+                        <option value="3">Motor speed</option>
+                    </select>
+                </div><canvas id="dashboardChart" aria-label="Selected sensor trend chart"></canvas>
+                <p class="muted">Last 60 synthetic samples · one sample per second</p>
+            </section>
+        </div>
+        <div id="monitor" class="page" hidden>
+            <div id="monitorCharts" class="monitorGrid"></div>
+        </div>
+        <div id="analysis" class="page" hidden>
+            <section class="panel analysisHead">
+                <div>
+                    <p class="eyebrow">ENGINEERING LAB · SYNTHETIC SIGNALS</p>
+                    <h2>Vibration waveform &amp; FFT</h2>
+                    <p class="muted">1024 Hz synthetic sampling · 1024 samples per frame · 1 Hz frequency bins · no
+                        hardware or ML inference.</p>
+                </div>
+                <div class="analysisControls"><label>Axis <select id="signalAxis">
+                            <option>X</option>
+                            <option>Y</option>
+                            <option>Z</option>
+                        </select></label><label>Frequency range <select id="frequencyRange">
+                            <option value="100">0–100 Hz</option>
+                            <option value="250" selected>0–250 Hz</option>
+                            <option value="512">0–512 Hz</option>
+                        </select></label><button id="exportSignal" disabled>Export waveform CSV</button></div>
+            </section>
+            <div id="signalStats" class="signalStats"></div>
+            <div class="signalGrid">
+                <section class="panel">
+                    <h2>Time-domain acceleration</h2><canvas id="waveCanvas"
+                        aria-label="Synthetic acceleration waveform"></canvas>
+                    <p id="waveCursor" class="muted">Hover to inspect a sample.</p>
+                </section>
+                <section class="panel">
+                    <h2>Frequency spectrum</h2><canvas id="fftCanvas"
+                        aria-label="Single-sided FFT amplitude spectrum"></canvas>
+                    <p id="fftCursor" class="muted">Hover to inspect a frequency bin. Hann window, amplitude corrected.
+                    </p>
+                </section>
+            </div>
+            <section class="panel signalNotes">
+                <h2>Engineering interpretation</h2>
+                <p id="signalInterpretation">Start monitoring to generate a synthetic waveform.</p>
+                <p class="muted">The selected scenario controls the generated signal; spectral peaks are illustrative
+                    and do not establish a physical bearing defect. Actual sampling rate, calibration and sensor
+                    bandwidth must be validated before live analysis.</p>
+            </section>
+        </div>
+        <div id="diagnosis" class="page" hidden>
+            <section class="panel">
+                <p class="eyebrow">DIAGNOSTIC ENGINE · SIMULATION ONLY</p>
+                <div class="sectionHead">
+                    <h2 id="diagnosisTitle">Awaiting simulation</h2><span class="pill" id="diagState">Awaiting
+                        data</span>
+                </div>
+                <p id="diagnosisText" hidden></p>
+                <p class="muted">Rule-based assessment of generated features. Random Forest predictions are available
+                    separately in ML laboratory. Limits below are demonstration settings, not motor safety limits.</p>
+            </section>
+            <div class="diagGrid">
+                <section class="panel">
+                    <p class="eyebrow">CONDITION ASSESSMENT</p>
+                    <div id="diagGauge" class="diagGauge">—</div>
+                    <h2 id="diagResult">Awaiting data</h2>
+                    <p id="diagReason" class="muted">Start monitoring.</p>
+                    <p id="diagAdvice"></p>
+                    <p class="muted">No validated health percentage or ML confidence is available.</p>
+                </section>
+                <section class="panel">
+                    <h2>Diagnostic evidence</h2>
+                    <div id="diagEvidence"></div>
+                    <p id="diagMatch" class="muted"></p>
+                </section>
+            </div>
+            <section class="panel">
+                <h2>Demonstration limits</h2>
+                <div class="diagLimits"><label>Vibration RMS (m/s²)<input id="limitV" type="number" min="0.1" max="20"
+                            step="0.1" value="1.2"></label><label>Current RMS (A)<input id="limitI" type="number"
+                            min="0.1" max="30" step="0.1" value="3"></label><label>Temperature (°C)<input id="limitT"
+                            type="number" min="1" max="150" step="1" value="65"></label><label>Minimum speed (RPM)<input
+                            id="limitR" type="number" min="1" max="5000" step="1" value="1300"></label></div>
+                <div class="actions"><button id="applyLimits">Apply limits</button><button id="defaultLimits">Restore
+                        defaults</button></div>
+                <p id="limitMessage" class="muted" role="status"></p>
+            </section>
+            <section class="panel">
+                <div class="sectionHead">
+                    <h2>Diagnostic alerts</h2><button id="ackAlert" disabled>Acknowledge latest</button>
+                </div>
+                <p id="diagAlert" role="status">No alerts.</p>
+                <div class="tableWrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>Rule result</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="diagEvents"></tbody>
+                    </table>
+                </div>
+                <p class="muted">Locally saved simulation alerts. Alerts are not a safety-rated motor protection
+                    function.</p>
+            </section>
+        </div>
+        <div id="history" class="page" hidden>
+            <section class="panel">
+                <div class="sectionHead">
+                    <div>
+                        <p class="eyebrow">LOCAL ARCHIVE · SIMULATION</p>
+                        <h2>Historical analytics</h2>
+                    </div><button id="clearHistory">Clear archived data</button>
+                </div>
+                <p id="storageStatus" class="muted" role="status"></p>
+                <div class="historyFilters"><label>From date<input id="historyFrom" type="date"></label><label>To
+                        date<input id="historyTo" type="date"></label><label>Scenario<select id="historyScenario">
+                            <option value="">All scenarios</option>
+                            <option>Normal</option>
+                            <option>Imbalance</option>
+                            <option>Bearing Fault</option>
+                            <option>Overload</option>
+                        </select></label><button id="historyReset">Reset filters</button></div>
+            </section>
+            <div class="cards" id="historyCards"></div>
+            <section class="panel">
+                <div class="sectionHead">
+                    <h2>Archived sensor trends</h2><select id="historySensor">
+                        <option value="0">Temperature</option>
+                        <option value="1">Vibration RMS</option>
+                        <option value="2">Current RMS</option>
+                        <option value="3">Motor speed</option>
+                    </select>
+                </div><canvas id="historyChart" aria-label="Historical sensor trend"></canvas>
+                <p id="historyStats" class="muted"></p>
+            </section>
+            <section class="panel historySection">
+                <div class="sectionHead">
+                    <h2>Monitoring sessions</h2><span id="sessionCount" class="muted"></span>
+                </div>
+                <div class="tableWrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Session start</th>
+                                <th>Last sample</th>
+                                <th>Samples in filter</th>
+                                <th>Scenario(s)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historySessions"></tbody>
+                    </table>
+                </div>
+            </section>
+            <section class="panel historySection">
+                <div class="sectionHead">
+                    <h2>Diagnostic alerts</h2><select id="historyAck">
+                        <option value="">All alerts</option>
+                        <option value="open">Open</option>
+                        <option value="ack">Acknowledged</option>
+                    </select>
+                </div>
+                <div class="tableWrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Date / time</th>
+                                <th>Diagnosis</th>
+                                <th>Scenario</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyAlerts"></tbody>
+                    </table>
+                </div>
+                <div class="actions"><button id="alertsPrev">Previous</button><span id="alertsPage"></span><button
+                        id="alertsNext">Next</button></div>
+            </section>
+            <section class="panel historySection">
+                <h2>Monitoring event log</h2>
+                <div class="tableWrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Date / time</th>
+                                <th>Event</th>
+                                <th>Scenario</th>
+                            </tr>
+                        </thead>
+                        <tbody id="events"></tbody>
+                    </table>
+                </div>
+                <div class="actions"><button id="eventsPrev">Previous</button><span id="eventsPage"></span><button
+                        id="eventsNext">Next</button></div>
+            </section>
+        </div>
+        <div id="reports" class="page" hidden>
+            <section class="panel">
+                <h2>Monitoring reports</h2>
+                <p>Export the retained local simulation archive. Reports are not validated motor diagnoses.</p>
+                <div class="reportFilters"><label>From <input type="date" id="reportFrom"></label><label>To <input
+                            type="date" id="reportTo"></label><label>Scenario <select id="reportScenario">
+                            <option value="">All scenarios</option>
+                            <option>Normal</option>
+                            <option>Imbalance</option>
+                            <option>Bearing Fault</option>
+                            <option>Overload</option>
+                        </select></label><label>Session <select id="reportSession">
+                            <option value="">All sessions</option>
+                        </select></label></div>
+                <p id="reportStatus" role="status"></p>
+                <div class="reportFilters"><button id="reportPdf">Save PDF report</button><button id="reportCsv">Save
+                        sensor CSV</button><button id="reportAlerts">Save fault CSV</button><button
+                        id="reportEvents">Save event CSV</button></div>
+            </section>
+            <section class="panel">
+                <h2>Report preview</h2>
+                <p id="reportSummary"></p>
+                <div class="tableWrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Parameter</th>
+                                <th>Minimum</th>
+                                <th>Maximum</th>
+                                <th>Mean</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reportStats"></tbody>
+                    </table>
+                </div>
+                <p>PDF includes summary statistics and matching fault records. CSV includes all matching retained rows.
+                    Session-specific exports include sensor samples only because V2.4 fault/event records have no
+                    session identifiers.</p>
+            </section>
+        </div>
+        <div id="connectivity" class="page" hidden>
+            <section class="panel">
+                <h2>ESP32 connectivity laboratory</h2>
+                <p>Virtual mode can feed the simulation dashboard. USB and Wi-Fi are transport test modes only; real
+                    readings remain separate from simulation reports.</p>
+                <div class="reportFilters"><label>Source <select id="connMode">
+                            <option value="virtual">Virtual ESP32</option>
+                            <option value="serial">USB serial</option>
+                            <option value="wifi">Wi-Fi LAN</option>
+                        </select></label><label>COM port <select id="connPort"></select></label><button
+                        id="connPorts">Refresh ports</button><label>ESP32 IPv4 <input id="connHost"
+                            placeholder="192.168.1.100"></label><label>Virtual scenario <select id="connScenario">
+                            <option>Normal</option>
+                            <option>Imbalance</option>
+                            <option>Bearing Fault</option>
+                            <option>Overload</option>
+                        </select></label><button id="connStart">Connect / apply</button><button
+                        id="connStop">Disconnect</button></div>
+                <p id="connStatus" role="status">Backend not checked</p><label><input type="checkbox" id="connUse"> Use
+                    virtual packets in dashboard (simulation only)</label>
+            </section>
+            <section class="panel">
+                <h2>Received packet</h2>
+                <pre id="connPacket">No packet</pre>
+                <p>Freshness timeout: 3 seconds. USB: 115200 baud, newline-delimited JSON. Wi-Fi: GET /sensor-data on
+                    ESP32 port 80.</p>
+            </section>
+        </div>
+        <div id="ml" class="page" hidden>
+            <section class="panel">
+                <p class="eyebrow">RANDOM FOREST · SYNTHETIC DATA ONLY</p>
+                <h2>Machine Learning laboratory</h2>
+                <p>Independent prediction from nine numeric features. Not validated on real motors.</p><button
+                    id="mlRefresh">Refresh model evaluation</button>
+                <p id="mlStatus" role="status">Start Python backend.</p>
+            </section>
+            <div class="diagGrid">
+                <section class="panel">
+                    <h2>Live simulated prediction</h2>
+                    <h2 id="mlPrediction">Awaiting monitoring</h2>
+                    <p id="mlScores"></p>
+                    <p>Tree vote fractions are not calibrated probabilities.</p>
+                </section>
+                <section class="panel">
+                    <h2>Held-out evaluation</h2>
+                    <pre id="mlMetrics">Awaiting model</pre>
+                </section>
+            </div>
+            <section class="panel">
+                <h2>Confusion matrix (actual rows, predicted columns)</h2>
+                <div class="tableWrap">
+                    <table id="mlMatrix"></table>
+                </div>
+            </section>
+            <section class="panel">
+                <h2>Feature importance</h2>
+                <div id="mlImportance"></div>
+            </section>
+        </div>
+        <div id="settings" class="page" hidden>
+            <section class="panel">
+                <h2>Device configuration</h2>
+                <p class="muted">Hardware integration is planned for a later phase.</p>
+                <div id="devices"></div>
+                <p>Theme can be changed from the top-right button.</p>
+            </section>
+        </div>
+        <footer>Motor Guard · Team Vertex · Development prototype — not a motor protection system</footer>
+    </main>
+</body>
+
+</html>

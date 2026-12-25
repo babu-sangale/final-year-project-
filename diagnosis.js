@@ -1,0 +1,25 @@
+'use strict';
+(function(){
+const defaults={v:1.2,i:3,t:65,r:1300};
+function assess(values,features,limits=defaults){
+ const [temp,,current,rpm]=values,[rms,peak,sd,crest,kurtosis,hz]=features;
+ const checks=[['Vibration RMS',rms,limits.v,'m/s²',rms>limits.v],['Current RMS',current,limits.i,'A',current>limits.i],['Temperature',temp,limits.t,'°C',temp>limits.t],['Speed',rpm,limits.r,'RPM',rpm<limits.r]];
+ const shaft=rpm/60, nearRotation=Math.abs(hz-shaft)<=2;
+ let result='Normal',reason='No demonstration limit exceeded.';
+ if(current>limits.i){result='Possible overload';reason='Current exceeds the demonstration limit.';}
+ else if(temp>limits.t||rpm<limits.r){result='Unclassified abnormality';reason='Temperature or speed outside demonstration limits.';}
+ else if(rms>limits.v){if(hz>3*shaft){result='Possible bearing fault';reason='Elevated vibration with dominant higher-frequency component.';}else if(nearRotation){result='Possible imbalance';reason='Elevated vibration near shaft rotational frequency.';}else{result='Unclassified abnormality';reason='Elevated vibration without a matching spectral rule.';}}
+ return {result,reason,checks,hz,shaft,crest,kurtosis};
+}
+if(typeof module!=='undefined'&&module.exports){module.exports={assess};return;}
+const el=id=>document.getElementById(id);let limits={...defaults},latest=null,events=window.historyStore.getAlerts(),previous=null;
+const advice={'Normal':'Continue routine monitoring.','Possible overload':'Inspect load, supply current and cooling.','Possible bearing fault':'Arrange inspection of bearings and lubrication.','Possible imbalance':'Inspect rotor balance and motor mounting.','Unclassified abnormality':'Review sensor measurements and operating conditions.'};
+function renderEvents(){const body=el('diagEvents');body.replaceChildren();for(const event of events){const row=body.insertRow();for(const text of [event.time,event.result,event.ack?'Acknowledged':'Open'])row.insertCell().textContent=text;}const open=events.find(e=>!e.ack);el('ackAlert').disabled=!open;el('diagAlert').textContent=open?'Unacknowledged simulated alert: '+open.result:'No unacknowledged alerts.';}
+function render(record=true){if(!latest){el('diagState').textContent='Awaiting data';el('diagGauge').textContent='—';el('diagGauge').className='diagGauge';el('diagResult').textContent='Awaiting data';el('diagReason').textContent='Start monitoring.';el('diagAdvice').textContent='';el('diagEvidence').replaceChildren();el('diagMatch').textContent='';previous=null;return;}
+ const {state,features}=latest,a=assess(state.values,features,limits),normal=a.result==='Normal';el('diagState').textContent=state.active?'Running · rules':'Paused · last sample';el('diagGauge').textContent=normal?'✓':'!';el('diagGauge').className='diagGauge '+(normal?'normal':'abnormal');el('diagResult').textContent=a.result;el('diagReason').textContent=a.reason;el('diagAdvice').textContent=advice[a.result];const root=el('diagEvidence');root.replaceChildren();for(const [name,value,limit,unit,flag] of a.checks){const row=document.createElement('div');row.className='diagEvidenceRow';const label=document.createElement('span');label.textContent=name;const detail=document.createElement('strong');detail.className=flag?'abnormal':'normal';detail.textContent=value.toFixed(2)+' '+unit+' · '+(flag?'Outside':'Within')+' ('+limit+')';row.append(label,detail);root.append(row);}const extra=document.createElement('p');extra.textContent=`Dominant frequency ${a.hz.toFixed(1)} Hz · shaft ${a.shaft.toFixed(1)} Hz · crest factor ${a.crest.toFixed(2)} · kurtosis ${a.kurtosis.toFixed(2)}`;root.append(extra);el('diagMatch').textContent='Test scenario: '+state.scenario+' · Rule result calculated independently of the scenario label.';
+ if(record&&state.active&&a.result!==previous){if(!normal){events=window.historyStore.addAlert(a.result,state.scenario,state.values);}previous=a.result;renderEvents();}}
+window.addEventListener('diagnostic-frame',e=>{latest=e.detail;render();});
+function writeLimits(){for(const [k,id] of Object.entries({v:'limitV',i:'limitI',t:'limitT',r:'limitR'}))el(id).value=limits[k];}
+el('applyLimits').addEventListener('click',()=>{const next={};for(const [k,id] of Object.entries({v:'limitV',i:'limitI',t:'limitT',r:'limitR'})){const input=el(id);if(!input.value||!input.checkValidity()||!Number.isFinite(input.valueAsNumber)){el('limitMessage').textContent='Enter valid values within the displayed input limits.';input.reportValidity();return;}next[k]=input.valueAsNumber;}limits=next;el('limitMessage').textContent='Demo limits applied.';render(false);});
+el('defaultLimits').addEventListener('click',()=>{limits={...defaults};writeLimits();el('limitMessage').textContent='Default demo limits restored.';render(false);});el('ackAlert').addEventListener('click',()=>{const event=events.find(e=>!e.ack);if(event)events=window.historyStore.ackAlert(event.id);renderEvents();});window.addEventListener("archive-cleared",()=>{events=window.historyStore.getAlerts();previous=null;renderEvents();});renderEvents();render();
+})();

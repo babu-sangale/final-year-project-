@@ -1,0 +1,33 @@
+{
+  "appId": "com.teamvertex.motorguard.teamtest",
+  "productName": "Motor Guard Team Testing",
+  "extraMetadata": {
+    "version": "2.9.0",
+    "main": "main.js"
+  },
+  "directories": {
+    "output": "dist-team"
+  },
+  "files": [
+    "*.js",
+    "index.html",
+    "style.css",
+    "package.json",
+    "node_modules/three/**/*"
+  ],
+  "extraResources": [
+    {
+      "from": "backend-dist/MotorGuardBackend",
+      "to": "backend"
+    }
+  ],
+  "win": {
+    "target": "nsis",
+    "artifactName": "MotorGuard-Team-Testing-2.9.0-Setup.${ext}"
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "perMachine": false
+  }
+}
